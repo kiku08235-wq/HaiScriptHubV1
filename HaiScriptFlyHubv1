@@ -1,0 +1,82 @@
+-- LocalScript bên trong HaidzFlyGUI
+local UIS = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
+
+-- GUI Elements
+local gui = script.Parent
+local mainFrame = gui:WaitForChild("MainFrame")
+local flyButton = mainFrame:WaitForChild("FlyButton")
+local speedBox = mainFrame:WaitForChild("SpeedBox")
+local toggleButton = gui:WaitForChild("ToggleButton")
+
+-- Flying state
+local flying = false
+local bodyVelocity = nil
+
+-- Toggle menu
+toggleButton.MouseButton1Click:Connect(function()
+	mainFrame.Visible = not mainFrame.Visible
+end)
+
+-- Update character when reset
+player.CharacterAdded:Connect(function(char)
+	character = char
+	humanoidRootPart = character:WaitForChild("HumanoidRootPart")
+end)
+
+-- Fly function
+local function startFlying(speed)
+	if flying then return end
+	flying = true
+
+	-- Create BodyVelocity
+	bodyVelocity = Instance.new("BodyVelocity")
+	bodyVelocity.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+	bodyVelocity.Velocity = Vector3.zero
+	bodyVelocity.P = 10000
+	bodyVelocity.Parent = humanoidRootPart
+
+	-- Update velocity
+	RunService.RenderStepped:Connect(function()
+		if flying and bodyVelocity and character and humanoidRootPart then
+			local moveDirection = humanoidRootPart.CFrame:VectorToWorldSpace(Vector3.new(
+				(UIS:IsKeyDown(Enum.KeyCode.A) and -1 or 0) + (UIS:IsKeyDown(Enum.KeyCode.D) and 1 or 0),
+				(UIS:IsKeyDown(Enum.KeyCode.Space) and 1 or 0) + (UIS:IsKeyDown(Enum.KeyCode.LeftControl) and -1 or 0),
+				(UIS:IsKeyDown(Enum.KeyCode.W) and -1 or 0) + (UIS:IsKeyDown(Enum.KeyCode.S) and 1 or 0)
+			))
+			bodyVelocity.Velocity = moveDirection.Unit * speed
+		end
+	end)
+end
+
+local function stopFlying()
+	flying = false
+	if bodyVelocity then
+		bodyVelocity:Destroy()
+		bodyVelocity = nil
+	end
+end
+
+-- Toggle fly button
+flyButton.MouseButton1Click:Connect(function()
+	if flying then
+		stopFlying()
+		flyButton.Text = "Start Flying"
+	else
+		local speed = tonumber(speedBox.Text)
+		if not speed or speed <= 0 then
+			speed = 50
+		end
+		startFlying(speed)
+		flyButton.Text = "Stop Flying"
+	end
+end)
+
+-- Default GUI visible
+mainFrame.Visible = true
+flyButton.Text = "Start Flying"
